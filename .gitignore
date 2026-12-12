@@ -18,8 +18,7 @@ venv/
 ENV/
 
 # Python document and model storage
-ai-engine/storage/
-storage/
+/ai-engine/storage/
 models/
 *.faiss
 
