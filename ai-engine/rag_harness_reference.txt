@@ -1,0 +1,66 @@
+
+RAG HARNESS - TECHNICAL REFERENCE DOCUMENT
+
+1. Overview
+
+RAG Harness is a framework designed to evaluate Retrieval-Augmented Generation systems. Its purpose is to measure retrieval quality, answer quality, and performance regressions across different experiments.
+
+2. Document Processing
+
+Documents are uploaded in PDF or TXT format. The ingestion pipeline extracts text, cleans the extracted content, and divides it into smaller chunks.
+
+Chunking makes it easier for the retrieval system to identify relevant sections of a document.
+
+3. Embeddings and Vector Search
+
+The system converts text chunks into numerical embeddings using the all-MiniLM-L6-v2 embedding model.
+
+These embeddings represent semantic information about the text.
+
+FAISS is used as the vector search engine. When a user submits a question, the system converts the question into an embedding and searches for similar document chunks.
+
+4. Retrieval Evaluation Metrics
+
+Precision at K measures the proportion of retrieved documents that are relevant.
+
+Recall at K measures the proportion of all relevant documents that were successfully retrieved.
+
+Mean Reciprocal Rank measures how highly the first relevant result appears in the retrieval results.
+
+Normalized Discounted Cumulative Gain evaluates the ranking quality of retrieved results while considering the position of relevant documents.
+
+5. Answer Evaluation
+
+Faithfulness measures whether a generated answer is supported by the retrieved context.
+
+Answer relevance measures whether the generated answer directly addresses the user's question.
+
+Answer correctness measures whether the generated answer conveys the same essential facts as a reference answer.
+
+6. Language Model Integration
+
+RAG Harness uses Groq for answer generation and LLM-as-a-judge evaluation.
+
+The language model receives a question and retrieved context to generate an answer.
+
+The evaluation process uses separate prompts to assess faithfulness, answer relevance, and answer correctness.
+
+7. Regression Testing
+
+Regression testing compares the performance of a new experiment against an established baseline.
+
+A regression detector checks whether evaluation metrics have deteriorated beyond configured tolerances.
+
+The purpose is to identify changes in retrieval or generation behavior that reduce system quality.
+
+8. Application Architecture
+
+The application consists of three main layers.
+
+The React and TypeScript frontend provides the dashboard and user interface.
+
+The Spring Boot backend manages REST APIs, experiments, datasets, evaluation runs, and PostgreSQL persistence.
+
+The Python FastAPI service handles document processing, embeddings, FAISS retrieval, answer generation, and evaluation.
+
+PostgreSQL stores persistent application records.
