@@ -1,3 +1,4 @@
+
 import api from './api';
 import type {
   RegressionReport,
@@ -15,11 +16,8 @@ interface BackendRegressionReport {
 }
 
 export interface CreateRegressionReportRequest {
-  evaluationRunId: string;
-  status: 'passed' | 'regression' | 'incomplete';
-  regressions?: string[];
-  improvements?: string[];
-  comparisons?: Record<string, RegressionMetricComparison>;
+  baselineEvaluationRunId: string;
+  candidateEvaluationRunId: string;
 }
 
 const mapComparisons = (
@@ -33,6 +31,15 @@ const mapComparisons = (
     if (!value || typeof value !== 'object') continue;
 
     const item = value as Record<string, unknown>;
+
+    if (item.status === 'not_compared') {
+      result[key] = {
+        status: 'not_compared',
+        reason: String(item.reason ?? 'Metric unavailable.'),
+      };
+      continue;
+    }
+
     const baseline = Number(item.baseline);
     const current = Number(item.current);
     const change =
@@ -45,7 +52,12 @@ const mapComparisons = (
       Number.isFinite(current) &&
       Number.isFinite(change)
     ) {
-      result[key] = { baseline, current, change };
+      result[key] = {
+        baseline,
+        current,
+        change,
+        status: String(item.status ?? 'stable'),
+      };
     }
   }
 
@@ -55,21 +67,31 @@ const mapComparisons = (
 const mapReport = (
   item: BackendRegressionReport,
   experimentName: string
-): RegressionReport => ({
-  id: item.id,
-  evaluationRunId: item.evaluationRunId,
-  experimentName,
-  status:
-    item.status?.toLowerCase() === 'regression'
-      ? 'regression'
-      : item.status?.toLowerCase() === 'incomplete'
-        ? 'incomplete'
-        : 'passed',
-  regressions: item.regressions ?? [],
-  improvements: item.improvements ?? [],
-  comparisons: mapComparisons(item.comparisons),
-  createdAt: item.createdAt,
-});
+): RegressionReport => {
+  const metadata = item.comparisons?._metadata as
+    | Record<string, unknown>
+    | undefined;
+
+  return {
+    id: item.id,
+    evaluationRunId: item.evaluationRunId,
+    baselineEvaluationRunId:
+      typeof metadata?.baselineEvaluationRunId === 'string'
+        ? metadata.baselineEvaluationRunId
+        : undefined,
+    experimentName,
+    status:
+      item.status?.toLowerCase() === 'regression'
+        ? 'regression'
+        : item.status?.toLowerCase() === 'incomplete'
+          ? 'incomplete'
+          : 'passed',
+    regressions: item.regressions ?? [],
+    improvements: item.improvements ?? [],
+    comparisons: mapComparisons(item.comparisons),
+    createdAt: item.createdAt,
+  };
+};
 
 export const getRegressionReports = async (
   experimentNamesByRunId: Record<string, string>
@@ -100,11 +122,11 @@ export const getRegressionReportById = async (
 
 export const createRegressionReport = async (
   request: CreateRegressionReportRequest
-): Promise<BackendRegressionReport> => {
+): Promise<RegressionReport> => {
   const response = await api.post<BackendRegressionReport>(
     '/regression-reports',
     request
   );
 
-  return response.data;
+  return mapReport(response.data, 'Unknown experiment');
 };

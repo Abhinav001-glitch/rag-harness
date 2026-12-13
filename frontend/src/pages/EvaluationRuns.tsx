@@ -123,7 +123,7 @@ function EvaluationRuns() {
 
     const average =
       completed.reduce(
-        (total, run) => total + run.metrics[metric],
+        (total, run) => total + (run.metrics[metric] ?? 0),
         0
       ) / completed.length;
 
@@ -496,7 +496,7 @@ function EvaluationRuns() {
                     <strong>
                       {selectedRun.status === 'completed'
                         ? `${(
-                            selectedRun.metrics[metric.key] * 100
+                            (selectedRun.metrics[metric.key] ?? 0) * 100
                           ).toFixed(1)}%`
                         : '—'}
                     </strong>

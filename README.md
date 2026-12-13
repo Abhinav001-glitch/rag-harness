@@ -2,53 +2,142 @@
 
 **A full-stack framework for evaluating Retrieval-Augmented Generation (RAG) systems and detecting performance regressions.**
 
-RAG Harness provides a centralized environment to manage evaluation datasets, run experiments, assess generated answers, and monitor changes in RAG system quality.
+RAG Harness is an evaluation and experiment-management platform designed to measure RAG pipeline quality across retrieval performance, answer quality, and regression detection.
+
+It combines a Python-based AI evaluation engine, Spring Boot backend, PostgreSQL database, and React dashboard into a containerized application.
 
 ## Overview
 
-RAG Harness evaluates RAG pipelines across answer quality, retrieval quality, and regression monitoring. It combines a Python-based evaluation engine with a Spring Boot backend, PostgreSQL database, and React dashboard.
+RAG Harness helps developers systematically evaluate RAG systems instead of relying solely on subjective answer quality.
+
+The platform supports:
+
+- Document ingestion and text chunking.
+- Embedding generation and vector retrieval.
+- Evaluation dataset management.
+- LLM-based answer quality evaluation.
+- Retrieval performance measurement using labeled ground truth.
+- Experiment and evaluation run management.
+- Baseline-versus-candidate regression analysis.
+- Persistent evaluation history and reports.
 
 ## Architecture
 
 | Component | Technology | Responsibility |
 |---|---|---|
 | Frontend | React, TypeScript, Vite | Dashboard and experiment management |
-| Backend | Java, Spring Boot | REST APIs and application services |
-| AI Engine | Python, FastAPI | Document processing, retrieval, and evaluation |
-| Database | PostgreSQL | Persistent application data |
+| Backend | Java 21, Spring Boot | REST APIs and application services |
+| AI Engine | Python 3.11, FastAPI | Document processing, retrieval, and evaluation |
+| Database | PostgreSQL 18 | Persistent application data |
+| Vector Search | FAISS | Similarity-based document retrieval |
+| Embeddings | Sentence Transformers | Text embedding generation |
 | LLM Provider | Groq | Answer generation and LLM-as-a-judge |
-| Containerization | Docker, Docker Compose | Local multi-service deployment |
-| CI/CD | GitHub Actions | Automated checks and builds |
+| Containerization | Docker, Docker Compose | Multi-service deployment |
+| CI/CD | GitHub Actions | Automated testing and builds |
+
+### System Workflow
+
+1. Documents are uploaded to the AI Engine.
+2. Documents are processed, cleaned, and divided into chunks.
+3. Sentence embeddings are generated and indexed using FAISS.
+4. Evaluation datasets provide questions, expected answers, and optional ground-truth retrieval labels.
+5. The AI Engine retrieves relevant chunks and evaluates generated answers.
+6. The Spring Boot backend manages experiments, datasets, evaluation runs, and regression reports.
+7. PostgreSQL stores persistent application records.
+8. The React dashboard displays evaluation results and regression comparisons.
 
 ## Key Features
 
-- **Document ingestion:** Process and chunk documents for retrieval.
-- **Vector retrieval:** Generate embeddings and retrieve relevant document chunks using FAISS.
-- **Evaluation datasets:** Manage question-and-expected-answer datasets.
-- **Answer evaluation:** Assess faithfulness, answer relevance, and answer correctness.
-- **Retrieval evaluation:** Evaluate retrieval quality using supported retrieval metrics.
-- **Experiment management:** Create and manage evaluation experiments and runs.
-- **Regression detection:** Compare evaluation results and identify quality degradation.
-- **Dashboard:** View experiments, datasets, evaluation runs, metrics, and regression reports.
+### 1. Document Ingestion
 
-## Evaluation Metrics
+- Upload and process documents.
+- Extract and clean document text.
+- Divide documents into overlapping chunks.
+- Persist document data for subsequent retrieval.
 
-The evaluation engine supports:
+### 2. Vector Retrieval
+
+- Generate text embeddings using Sentence Transformers.
+- Store and search vectors using FAISS.
+- Retrieve relevant document chunks using similarity search.
+
+### 3. Evaluation Dataset Management
+
+- Create and manage evaluation datasets.
+- Store questions and expected answers.
+- Support optional context-based evaluation.
+- Support ground-truth relevant chunk identifiers for retrieval evaluation.
+
+### 4. Answer Quality Evaluation
+
+Uses Groq-powered evaluation to assess:
+
+- Faithfulness
+- Answer relevance
+- Answer correctness
+
+### 5. Retrieval Evaluation
+
+Measures retrieval performance using labeled relevant document chunks.
+
+Supported metrics:
 
 - Precision@K
 - Recall@K
 - Mean Reciprocal Rank (MRR)
 - Normalized Discounted Cumulative Gain (NDCG)
-- Faithfulness
-- Answer relevance
-- Answer correctness
 
-Metric availability depends on the evaluation workflow and the ground-truth information supplied.
+Retrieval metrics depend on the availability of ground-truth relevant chunk identifiers.
+
+### 6. Experiment Management
+
+- Create and manage experiments.
+- Execute evaluation runs against datasets.
+- Store evaluation results.
+- Track metrics across runs.
+
+### 7. Regression Detection
+
+Compare two completed evaluation runs using configurable metric tolerance.
+
+The regression workflow identifies:
+
+- Regressions
+- Improvements
+- Stable metrics
+- Metrics that cannot be compared
+
+The current backend uses a default tolerance of 0.05 for supported quality metrics.
+
+### 8. Interactive Dashboard
+
+The React dashboard provides:
+
+- Experiment overview
+- Dataset management
+- Evaluation run history
+- Metric visualizations
+- Regression report generation
+- Baseline and candidate comparisons
+
+## Evaluation Metrics
+
+| Category | Metric | Purpose |
+|---|---|---|
+| Retrieval | Precision@K | Measures the proportion of retrieved results that are relevant |
+| Retrieval | Recall@K | Measures how many relevant documents were retrieved |
+| Retrieval | MRR | Measures the rank of the first relevant result |
+| Retrieval | NDCG | Measures ranking quality with position-based relevance |
+| Answer Quality | Faithfulness | Measures whether generated answers are supported by context |
+| Answer Quality | Answer Relevance | Measures how relevant an answer is to the question |
+| Answer Quality | Answer Correctness | Measures answer correctness against the expected answer |
+
+Metric availability depends on the evaluation workflow and supplied ground-truth information.
 
 ## Project Structure
 
 ```text
-RAG-Harness/
+rag-harness/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
@@ -59,7 +148,8 @@ RAG-Harness/
 │   │   ├── ingestion/
 │   │   ├── regression/
 │   │   ├── retrieval/
-│   │   └── services/
+│   │   ├── services/
+│   │   └── storage/
 │   ├── tests/
 │   ├── Dockerfile
 │   └── requirements.txt
@@ -70,9 +160,11 @@ RAG-Harness/
 ├── frontend/
 │   ├── src/
 │   ├── Dockerfile
+│   ├── nginx.conf
 │   └── package.json
-├── reports/
+├── data/
 ├── docker-compose.yml
+├── .gitignore
 └── README.md
 ```
 
@@ -80,20 +172,21 @@ RAG-Harness/
 
 ### Prerequisites
 
+- Git
 - Docker Desktop
 - Docker Compose
-- A Groq API key
+- Groq API key
 
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd RAG-Harness
+git clone https://github.com/Abhinav001-glitch/rag-harness.git
+cd rag-harness
 ```
 
 ### 2. Configure environment variables
 
-Create a root `.env` file:
+Create a `.env` file in the project root:
 
 ```env
 POSTGRES_DB=rag_harness_db
@@ -101,55 +194,70 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=replace_with_a_strong_password
 ```
 
-Create `ai-engine/.env`:
+Create another file at `ai-engine/.env`:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 ```
 
-Keep both files private. They must never be committed to Git.
+**Security:** Never commit either environment file or expose API keys in source code.
 
-### 3. Build the Docker images
+### 3. Create the document volume
 
-Run these commands from the project root:
+The Docker Compose configuration expects an existing external Docker volume.
 
 ```bash
-docker build -t rag-harness-ai-engine:latest ./ai-engine
+docker volume create rag-harness-documents
+```
 
+### 4. Build the backend image
+
+The backend image is referenced by Docker Compose and must be built separately.
+
+Run from the project root:
+
+```bash
 docker build -t rag-harness-backend:latest ./backend
-
-docker build -t rag-harness-frontend:latest ./frontend
 ```
 
-### 4. Start the application
+### 5. Build and start the application
+
+Docker Compose automatically builds the AI Engine and frontend images.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-Check service status:
+### 6. Verify the services
 
 ```bash
 docker compose ps
 ```
 
-### 5. Access the application
+Check the application health endpoints:
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8080/api/health
+```
+
+Open the dashboard:
+
+**http://localhost**
+
+## Application Endpoints
 
 | Service | URL |
 |---|---|
 | React Dashboard | http://localhost |
 | Spring Boot Backend | http://localhost:8080 |
 | Python AI Engine | http://localhost:8000 |
-| Python API Documentation | http://localhost:8000/docs |
+| FastAPI Swagger Documentation | http://localhost:8000/docs |
 | PostgreSQL | localhost:5433 |
 
-Stop the services:
+The frontend uses Nginx to proxy `/api/` requests to the Spring Boot backend.
 
-```bash
-docker compose down
-```
-
-To preserve database and document data, do not add `-v` when stopping the application.
+All published Docker ports are bound to `127.0.0.1` for local development.
 
 ## Running Tests
 
@@ -162,7 +270,7 @@ python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
-### Frontend
+### React Frontend
 
 ```bash
 cd frontend
@@ -172,7 +280,7 @@ npm run lint
 npm run build
 ```
 
-### Backend
+### Spring Boot Backend
 
 ```bash
 cd backend
@@ -180,31 +288,69 @@ cd backend
 mvn clean package -DskipTests
 ```
 
+The backend currently has no automated Java test suite. This command verifies compilation and packaging.
+
 ## Continuous Integration
 
-GitHub Actions runs three jobs:
+GitHub Actions provides three automated jobs:
 
-1. Python AI engine test suite.
-2. Spring Boot backend build.
-3. React frontend lint and production build.
+| Workflow Job | Checks |
+|---|---|
+| Python AI Engine Tests | Installs dependencies and runs pytest |
+| Spring Boot Backend Build | Builds the backend using Java 21 and Maven |
+| React Frontend Checks | Runs ESLint and production build |
 
-The workflow runs on pushes, pull requests, and manual dispatches.
+The workflow runs on:
+
+- Pushes
+- Pull requests
+- Manual dispatches
+
+Workflow configuration: `.github/workflows/ci.yml`
+
+## Data Persistence
+
+Docker Compose uses persistent volumes for:
+
+- PostgreSQL application data.
+- Uploaded document storage.
+
+To stop the application:
+
+```bash
+docker compose down
+```
+
+To restart it:
+
+```bash
+docker compose up -d
+```
+
+**Important:** Do not use `docker compose down -v` unless you intentionally want to remove the managed database volume. Also, do not manually delete the external document volume if you want to preserve uploaded documents.
 
 ## Current Scope and Limitations
 
-- The project is designed as an evaluation and regression-testing framework, not a production-hosted RAG service.
-- Retrieval metrics requiring ground-truth relevant document identifiers depend on the availability of that information.
+- Designed as an evaluation and regression-testing framework rather than a production-hosted RAG service.
+- Retrieval metrics require labeled ground-truth relevant chunk identifiers.
+- Answer quality evaluation depends on the configured Groq service.
 - Docker Compose is configured for local development and testing.
-- Production deployment, authentication, and production-grade operational monitoring are separate deployment concerns.
+- Production authentication, authorization, monitoring, and cloud deployment are not yet implemented.
+- Backend automated Java tests remain a future improvement.
 
 ## Future Improvements
 
-- Cloud deployment with a free-tier hosting setup.
-- Improved retrieval evaluation using labeled ground-truth documents.
-- More detailed experiment comparisons and regression visualizations.
-- Backend automated tests.
-- Improved observability and production deployment configuration.
+- Cloud deployment with cost-effective hosting.
+- Automated backend integration tests.
+- Advanced experiment comparison and analytics.
+- Improved observability and monitoring.
+- Authentication and role-based access control.
+- More comprehensive retrieval evaluation datasets.
 
 ## License
 
-Choose and add an appropriate open-source license before distributing the project publicly.
+No open-source license has been selected yet. Add an appropriate license before distributing the project under open-source terms.
+
+---
+
+**Built as an end-to-end RAG evaluation and regression-monitoring project.**

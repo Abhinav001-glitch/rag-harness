@@ -38,13 +38,22 @@ const mapRun = (
     createdAt: item.createdAt,
     duration: 0,
     metrics: {
-      precisionAtK: Number(metrics.precisionAtK ?? 0),
-      recallAtK: Number(metrics.recallAtK ?? 0),
+      precisionAtK: Number(
+        metrics['precision@5'] ?? metrics.precisionAtK ?? 0
+      ),
+      recallAtK: Number(
+        metrics['recall@5'] ?? metrics.recallAtK ?? 0
+      ),
       mrr: Number(metrics.mrr ?? 0),
-      ndcg: Number(metrics.ndcg ?? 0),
+      ndcg: Number(
+        metrics['ndcg@5'] ?? metrics.ndcg ?? 0
+      ),
       faithfulness: Number(metrics.faithfulness ?? 0),
       answerRelevance: Number(
-        metrics.answerRelevance ?? metrics.answer_relevance ?? 0
+        metrics.answer_relevance ?? metrics.answerRelevance ?? 0
+      ),
+      answerCorrectness: Number(
+        metrics.answer_correctness ?? metrics.answerCorrectness ?? 0
       ),
     },
     summary:

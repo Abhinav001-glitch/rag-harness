@@ -2,6 +2,7 @@
 from statistics import mean
 
 from app.evaluation.answer_evaluator import AnswerEvaluator
+from app.evaluation.retrieval_evaluator import evaluate_retrieval
 from app.services.groq_service import GroqService
 
 
@@ -65,29 +66,78 @@ class RAGEvaluationService:
     ) -> dict:
 
         results = []
+        retrieval_metric_results = []
 
         for index, sample in enumerate(samples):
 
             question = sample.question
             expected_answer = sample.expectedAnswer
 
-            retrieved_chunks = retrieval_service.search(
-                query=question,
-                top_k=top_k
-            )
+            supplied_context = getattr(sample, "context", None)
+            relevant_chunk_ids = getattr(
+                sample, "relevant_chunk_ids", []
+            ) or []
 
-            if not retrieved_chunks:
-                raise ValueError(
-                    f"No relevant document chunks found for sample {index + 1}."
+            retrieved_chunks = []
+            retrieved_chunk_ids = []
+            retrieval_metrics = None
+
+            # Run retrieval evaluation only when ground-truth
+            # relevant chunk IDs are provided.
+            if relevant_chunk_ids:
+
+                retrieved_chunks = retrieval_service.search(
+                    query=question,
+                    top_k=top_k
                 )
 
-            retrieved_context = "\n\n".join(
-                chunk["text"] for chunk in retrieved_chunks
-            )
+                retrieved_chunk_ids = [
+                    chunk["chunk_id"]
+                    for chunk in retrieved_chunks
+                ]
+
+                retrieval_metrics = evaluate_retrieval(
+                    retrieved_ids=retrieved_chunk_ids,
+                    relevant_ids=relevant_chunk_ids,
+                    k=top_k
+                )
+
+                retrieval_metric_results.append(retrieval_metrics)
+
+            # Use supplied context for answer evaluation when present.
+            if supplied_context and supplied_context.strip():
+
+                context = supplied_context.strip()
+                context_source = "dataset"
+
+            else:
+
+                # Otherwise, use retrieved document chunks.
+                if not retrieved_chunks:
+                    retrieved_chunks = retrieval_service.search(
+                        query=question,
+                        top_k=top_k
+                    )
+
+                    retrieved_chunk_ids = [
+                        chunk["chunk_id"]
+                        for chunk in retrieved_chunks
+                    ]
+
+                if not retrieved_chunks:
+                    raise ValueError(
+                        f"No relevant document chunks found for sample {index + 1}."
+                    )
+
+                context = "\n\n".join(
+                    chunk["text"] for chunk in retrieved_chunks
+                )
+
+                context_source = "retrieval"
 
             result = self.generate_and_evaluate(
                 question=question,
-                context=retrieved_context,
+                context=context,
                 expected_answer=expected_answer
             )
 
@@ -98,7 +148,12 @@ class RAGEvaluationService:
                 "question": question,
                 "expected_answer": expected_answer,
                 "generated_answer": result["answer"],
+                "context": context,
+                "context_source": context_source,
                 "retrieved_chunks": retrieved_chunks,
+                "retrieved_chunk_ids": retrieved_chunk_ids,
+                "relevant_chunk_ids": relevant_chunk_ids,
+                "retrieval_metrics": retrieval_metrics,
                 "metrics": {
                     "faithfulness": evaluation["faithfulness"]["score"],
                     "answer_relevance": evaluation["answer_relevance"]["score"],
@@ -123,10 +178,23 @@ class RAGEvaluationService:
             )
         }
 
+        # Include retrieval aggregates only when at least one sample
+        # has ground-truth relevance labels.
+        if retrieval_metric_results:
+
+            metric_names = retrieval_metric_results[0].keys()
+
+            for metric_name in metric_names:
+                aggregate_metrics[metric_name] = mean(
+                    item[metric_name]
+                    for item in retrieval_metric_results
+                )
+
         return {
             "dataset_id": dataset_id,
             "total_samples": len(results),
             "completed_samples": len(results),
+            "retrieval_metrics_available": bool(retrieval_metric_results),
             "aggregate_metrics": aggregate_metrics,
             "results": results
         }

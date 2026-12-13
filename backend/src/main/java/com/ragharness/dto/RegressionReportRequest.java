@@ -1,19 +1,14 @@
+
 package com.ragharness.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import java.util.List;
-import java.util.Map;
 
 public record RegressionReportRequest(
-        @NotBlank(message = "Evaluation run ID is required")
-        String evaluationRunId,
 
-        @NotBlank(message = "Report status is required")
-        String status,
+        @NotBlank(message = "Baseline evaluation run ID is required")
+        String baselineEvaluationRunId,
 
-        List<String> regressions,
+        @NotBlank(message = "Candidate evaluation run ID is required")
+        String candidateEvaluationRunId
 
-        List<String> improvements,
-
-        Map<String, Object> comparisons
 ) {}

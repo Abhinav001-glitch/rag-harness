@@ -10,85 +10,35 @@ from app.services.evaluation_service import RAGEvaluationService
 from app.evaluation.schemas import DatasetEvaluationRequest
 
 from pydantic import BaseModel, Field
+from contextlib import asynccontextmanager
 
 import logging
 logger = logging.getLogger(__name__)
 
-app = FastAPI(
-    title="RAG Harness AI Engine",
-    description="Automated RAG Evaluation and Regression Testing Framework",
-    version="0.2.0"
-)
-class RequestBodyDebugMiddleware:
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-
-        if (
-            scope["type"] != "http"
-            or scope["path"] != "/evaluate/dataset"
-        ):
-            await self.app(scope, receive, send)
-            return
-
-        body_parts = []
-
-        async def receive_wrapper():
-            message = await receive()
-
-            if message["type"] == "http.request":
-                body_parts.append(message.get("body", b""))
-
-            return message
-
-        await self.app(scope, receive_wrapper, send)
-
-        body = b"".join(body_parts)
-
-        print("\n========== INCOMING REQUEST DEBUG ==========")
-        print("Method:", scope["method"])
-        print("Path:", scope["path"])
-
-        headers = {
-            key.decode("latin-1"): value.decode("latin-1")
-            for key, value in scope["headers"]
-        }
-
-        print("Content-Type:", headers.get("content-type"))
-        print("Content-Length:", headers.get("content-length"))
-        print("Transfer-Encoding:", headers.get("transfer-encoding"))
-        print("Actual body length:", len(body))
-        print("Actual body:", body.decode("utf-8", errors="replace"))
-        print("============================================\n")
-
-
-app.add_middleware(RequestBodyDebugMiddleware)
-
-
-document_store = DocumentStore()
-stored_documents = []
-retrieval_service = None
-
-class SearchRequest(BaseModel):
-    query: str = Field(min_length=1)
-    top_k: int = Field(default=5, ge=1, le=20)
-
-class EvaluationRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=5000)
-    top_k: int = Field(default=5, ge=1, le=20)
-
-@app.on_event("startup")
-def load_persisted_documents():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global stored_documents
 
     stored_documents = document_store.load_all_documents()
 
-    print(
-        f"Loaded {len(stored_documents)} persisted documents."
+    logger.info(
+        "Loaded %d persisted documents.",
+        len(stored_documents)
     )
 
+    yield
+
+
+app = FastAPI(
+    title="RAG Harness AI Engine",
+    description="Automated RAG Evaluation and Regression Testing Framework",
+    version="0.2.0",
+    lifespan=lifespan
+)
+
+document_store = DocumentStore()
+stored_documents = []
+retrieval_service = None
 
 def get_retrieval_service():
     global retrieval_service
@@ -101,6 +51,13 @@ def get_retrieval_service():
 
     return retrieval_service
 
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=1)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+class EvaluationRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=5000)
+    top_k: int = Field(default=5, ge=1, le=20)
 
 @app.get("/")
 def root():

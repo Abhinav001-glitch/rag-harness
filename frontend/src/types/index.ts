@@ -21,8 +21,6 @@ export interface Activity {
   timestamp: string;
 }
 
-
-
 export interface Experiment {
   id: string;
   name: string;
@@ -77,19 +75,23 @@ export interface EvaluationRun {
     ndcg: number;
     faithfulness: number;
     answerRelevance: number;
+    answerCorrectness?: number;
   };
   summary: string;
 }
 
 export interface RegressionMetricComparison {
-  baseline: number;
-  current: number;
-  change: number;
+  baseline?: number;
+  current?: number;
+  change?: number;
+  status?: string;
+  reason?: string;
 }
 
 export interface RegressionReport {
   id: string;
   evaluationRunId: string;
+  baselineEvaluationRunId?: string;
   experimentName: string;
   status: 'passed' | 'regression' | 'incomplete';
   regressions: string[];
