@@ -1,10 +1,64 @@
 
 import json
+import re
+import threading
+import time
 
 from google import genai
 from google.genai import types
 
 from app.config import settings
+
+
+# Shared across GeminiService instances in this Python process.
+_REQUEST_INTERVAL_SECONDS = 7.0
+_rate_limit_lock = threading.Lock()
+_next_request_time = 0.0
+
+
+def _wait_for_rate_limit():
+    global _next_request_time
+
+    with _rate_limit_lock:
+        now = time.monotonic()
+        wait_time = max(0.0, _next_request_time - now)
+
+        if wait_time:
+            time.sleep(wait_time)
+
+        _next_request_time = (
+            time.monotonic() + _REQUEST_INTERVAL_SECONDS
+        )
+
+
+def _get_status_code(exc):
+    code = getattr(exc, "code", None)
+
+    if code is not None:
+        try:
+            return int(code)
+        except (TypeError, ValueError):
+            pass
+
+    match = re.search(r"\b(429|503)\b", str(exc))
+    return int(match.group(1)) if match else None
+
+
+def _get_retry_delay(exc):
+    message = str(exc)
+
+    patterns = [
+        r"retry in ([\d.]+)s",
+        r"retryDelay['\"]?\s*:\s*['\"]([\d.]+)s",
+    ]
+
+    for pattern in patterns:
+        match = re.search(pattern, message, re.IGNORECASE)
+
+        if match:
+            return float(match.group(1))
+
+    return None
 
 
 class GeminiService:
@@ -36,27 +90,52 @@ class GeminiService:
             response_mime_type="application/json"
         ) if json_mode else None
 
-        try:
-            response = self.client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=config
-            )
+        max_retries = 3
 
-            content = response.text
+        for attempt in range(max_retries + 1):
 
-        except Exception as exc:
-            raise RuntimeError(
-                f"Gemini request failed: {type(exc).__name__}. "
-                "Check API availability, quota and configuration."
-            ) from exc
+            _wait_for_rate_limit()
 
-        if not content or not content.strip():
-            raise RuntimeError(
-                "Gemini returned an empty response."
-            )
+            try:
+                response = self.client.models.generate_content(
+                    model=self.model,
+                    contents=prompt,
+                    config=config
+                )
 
-        return content.strip()
+                content = response.text
+
+                if not content or not content.strip():
+                    raise RuntimeError(
+                        "Gemini returned an empty response."
+                    )
+
+                return content.strip()
+
+            except Exception as exc:
+
+                status_code = _get_status_code(exc)
+
+                if status_code not in (429, 503):
+                    raise RuntimeError(
+                        f"Gemini request failed: {type(exc).__name__}. "
+                        "Check API availability, quota and configuration."
+                    ) from exc
+
+                if attempt >= max_retries:
+                    raise RuntimeError(
+                        f"Gemini request failed after {max_retries} retries. "
+                        f"HTTP status: {status_code}."
+                    ) from exc
+
+                if status_code == 429:
+                    delay = _get_retry_delay(exc) or 60.0
+                else:
+                    delay = min(2 ** attempt, 30)
+
+                time.sleep(delay)
+
+        raise RuntimeError("Gemini request failed unexpectedly.")
 
     def generate_answer(
         self,
