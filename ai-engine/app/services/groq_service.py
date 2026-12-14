@@ -1,6 +1,5 @@
 
-from groq import Groq
-
+from groq import Groq, RateLimitError, APIConnectionError, APITimeoutError
 from app.config import settings
 
 
@@ -14,7 +13,7 @@ class GroqService:
             if not settings.groq_api_key:
                 raise RuntimeError(
                     "GROQ_API_KEY is missing. "
-                    "Add it to the ai-engine .env file."
+                    "Add it to the ai-engine environment variables."
                 )
 
             client = Groq(api_key=settings.groq_api_key)
@@ -39,7 +38,25 @@ class GroqService:
                 "type": "json_object"
             }
 
-        response = self.client.chat.completions.create(**request)
+        try:
+            response = self.client.chat.completions.create(**request)
+
+        except RateLimitError as exc:
+            raise RuntimeError(
+                "Groq rate limit exceeded. "
+                "The provider has temporarily rejected requests. "
+                "Please wait for the quota reset before retrying."
+            ) from exc
+
+        except APITimeoutError as exc:
+            raise RuntimeError(
+                "Groq request timed out. Please retry later."
+            ) from exc
+
+        except APIConnectionError as exc:
+            raise RuntimeError(
+                "Unable to connect to Groq. Check provider availability."
+            ) from exc
 
         content = response.choices[0].message.content
 
