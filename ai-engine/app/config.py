@@ -7,9 +7,18 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     debug: bool = False
 
-    # Groq configuration
+    # LLM provider configuration
+    llm_provider: str = "gemini"
+
+    # Gemini configuration
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.1-flash-lite"
+
+    # Groq configuration (optional fallback)
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
+
+    # Document storage configuration
     document_storage_backend: str = "local"
 
     # Supabase Storage configuration

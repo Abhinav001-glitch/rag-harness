@@ -3,16 +3,40 @@ from statistics import mean
 
 from app.evaluation.answer_evaluator import AnswerEvaluator
 from app.evaluation.retrieval_evaluator import evaluate_retrieval
+from app.config import settings
+from app.services.gemini_service import GeminiService
 from app.services.groq_service import GroqService
 
 
 class RAGEvaluationService:
 
-    def __init__(self, groq_service=None):
-        self.groq_service = groq_service or GroqService()
+    def __init__(self, llm_service=None, groq_service=None):
+
+        if llm_service is not None and groq_service is not None:
+            raise ValueError(
+                "Provide either llm_service or groq_service, not both."
+            )
+
+        injected_service = (
+            llm_service if llm_service is not None else groq_service
+        )
+
+        if injected_service is not None:
+            self.llm_service = injected_service
+
+        elif settings.llm_provider.lower() == "gemini":
+            self.llm_service = GeminiService()
+
+        elif settings.llm_provider.lower() == "groq":
+            self.llm_service = GroqService()
+
+        else:
+            raise ValueError(
+                f"Unsupported LLM provider: {settings.llm_provider}"
+            )
 
         self.answer_evaluator = AnswerEvaluator(
-            judge=self.groq_service.judge
+            judge=self.llm_service.judge
         )
 
     def evaluate_answer(
@@ -37,7 +61,7 @@ class RAGEvaluationService:
         expected_answer: str | None = None
     ) -> dict:
 
-        answer = self.groq_service.generate_answer(
+        answer = self.llm_service.generate_answer(
             question=question,
             context=context
         )
@@ -82,8 +106,6 @@ class RAGEvaluationService:
             retrieved_chunk_ids = []
             retrieval_metrics = None
 
-            # Run retrieval evaluation only when ground-truth
-            # relevant chunk IDs are provided.
             if relevant_chunk_ids:
 
                 retrieved_chunks = retrieval_service.search(
@@ -104,7 +126,6 @@ class RAGEvaluationService:
 
                 retrieval_metric_results.append(retrieval_metrics)
 
-            # Use supplied context for answer evaluation when present.
             if supplied_context and supplied_context.strip():
 
                 context = supplied_context.strip()
@@ -112,7 +133,6 @@ class RAGEvaluationService:
 
             else:
 
-                # Otherwise, use retrieved document chunks.
                 if not retrieved_chunks:
                     retrieved_chunks = retrieval_service.search(
                         query=question,
@@ -178,8 +198,6 @@ class RAGEvaluationService:
             )
         }
 
-        # Include retrieval aggregates only when at least one sample
-        # has ground-truth relevance labels.
         if retrieval_metric_results:
 
             metric_names = retrieval_metric_results[0].keys()
