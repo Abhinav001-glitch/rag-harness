@@ -47,14 +47,12 @@ services:
     restart: unless-stopped
     environment:
       AI_ENGINE_BASE_URL: http://ai-engine:8000
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/rag_harness_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${SUPABASE_DB_HOST}:5432/${SUPABASE_DB_NAME}?sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${SUPABASE_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SUPABASE_DB_PASSWORD}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
       ai-engine:
         condition: service_healthy
 

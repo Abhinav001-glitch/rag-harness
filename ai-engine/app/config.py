@@ -7,8 +7,15 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     debug: bool = False
 
+    # Groq configuration
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
+    document_storage_backend: str = "local"
+
+    # Supabase Storage configuration
+    supabase_url: str | None = None
+    supabase_service_role_key: str | None = None
+    supabase_storage_bucket: str = "rag-harness-documents"
 
     model_config = SettingsConfigDict(
         env_file=".env",

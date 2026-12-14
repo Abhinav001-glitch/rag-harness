@@ -3,21 +3,20 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies first for better build caching
 COPY requirements.txt .
 
+# Install CPU-only PyTorch
 RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir torch==2.14.1 \
+       --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt
 
-# Copy application source
 COPY app ./app
 
-# Create persistent document storage directory
 RUN mkdir -p /app/storage
 
 EXPOSE 8000
