@@ -11,7 +11,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/regression-reports")
 @CrossOrigin(
-    origins = "http://localhost:5173",
+    origins = {"http://localhost:5173", "https://rag-harness.vercel.app"},
     allowedHeaders = "*",
     methods = {
         RequestMethod.GET,

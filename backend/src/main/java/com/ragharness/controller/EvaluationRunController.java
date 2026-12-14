@@ -11,7 +11,7 @@ import java.util.List;
 
 @RestController
 @CrossOrigin(
-    origins = "http://localhost:5173",
+    origins = {"http://localhost:5173", "https://rag-harness.vercel.app"},
     allowedHeaders = "*",
     methods = {
         RequestMethod.GET,
